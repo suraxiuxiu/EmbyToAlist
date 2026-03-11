@@ -14,14 +14,29 @@ from typing import AsyncGenerator, Tuple
 
 # a wrapper function to get the time of the function
 def get_time(func):
-    def wrapper(*args, **kwargs):
-        import time
+    import functools
+    import time
+    import asyncio
+
+    @functools.wraps(func)
+    async def async_wrapper(*args, **kwargs):
+        start = time.time()
+        result = await func(*args, **kwargs)
+        end = time.time()
+        logger.info(f"Function {func.__name__} takes: {end - start:.3f} seconds")
+        return result
+
+    @functools.wraps(func)
+    def sync_wrapper(*args, **kwargs):
         start = time.time()
         result = func(*args, **kwargs)
         end = time.time()
-        logger.info(f"Function {func.__name__} takes: {end - start} seconds")
+        logger.info(f"Function {func.__name__} takes: {end - start:.3f} seconds")
         return result
-    return wrapper
+
+    if asyncio.iscoroutinefunction(func):
+        return async_wrapper
+    return sync_wrapper
 
 def get_content_type(container) -> str:
     """文件格式对应的Content-Type映射"""
@@ -142,7 +157,7 @@ async def get_alist_raw_url(file_path, host_url, ua, client: httpx.AsyncClient) 
         req = req.json()
     except Exception as e:
         logger.error(f"Error: get_alist_raw_url failed, {e}")
-        return ('Alist Server Error', 500)
+        raise fastapi.HTTPException(status_code=500, detail=f"Alist Server Error: {e}")
     
     code = req['code']
     

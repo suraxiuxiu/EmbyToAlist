@@ -1,7 +1,5 @@
 import asyncio
 import os
-from weakref import WeakValueDictionary
-
 import aiofiles
 import aiofiles.os
 import httpx
@@ -11,15 +9,13 @@ from components.utils import *
 from main import get_or_cache_alist_raw_url, FileInfo, RequestInfo, CacheStatus
 from typing import AsyncGenerator, Optional
 
-cache_locks = WeakValueDictionary()
+cache_locks = {}
 
 def get_cache_lock(subdirname, dirname):
     # 为每个子目录创建一个锁, 防止不同文件名称的缓存同时写入，导致重复范围的文件
-    key = os.path.join(subdirname, dirname)  
+    key = os.path.join(subdirname, dirname)
     if key not in cache_locks:
-        # 防止被weakref立即回收
-        lock = asyncio.Lock()
-        cache_locks[key] = lock
+        cache_locks[key] = asyncio.Lock()
     return cache_locks[key]
 
 async def read_file(
@@ -182,7 +178,11 @@ def read_cache_file(request_info: RequestInfo) -> AsyncGenerator[bytes, None]:
                 return read_file(os.path.join(file_dir, file), request_info.start_byte - range_start, adjusted_end_point)
             
     logger.error(f"Read Cache Error: There is no matched cache in the cache directory for this file: {request_info.file_info.path}.")
-    return None
+
+    async def empty_generator():
+        return
+        yield  # make it an async generator
+    return empty_generator()
 
 def get_cache_status(request_info: RequestInfo) -> bool:
     """

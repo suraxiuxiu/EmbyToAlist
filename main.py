@@ -161,8 +161,8 @@ async def redirect(item_id, filename, request: fastapi.Request, background_tasks
         logger.info("Redirected Url: " + redirected_url)
         return fastapi.responses.RedirectResponse(url=redirected_url, status_code=302)
     
-    if not cache_blacklist:
-        if any(match_with_regex(file_info.path, pattern) for pattern in cache_blacklist):
+    if cache_blacklist:
+        if any(match_with_regex(pattern, file_info.path) for pattern in cache_blacklist):
             logger.info("File is in cache blacklist.")
             return await request_handler(
                 expected_status_code=302,
@@ -242,7 +242,7 @@ async def redirect(item_id, filename, request: fastapi.Request, background_tasks
     
     if start_byte >= file_info.size:
         logger.warning("Requested Range is out of file size.")
-        return request_handler(
+        return await request_handler(
             expected_status_code=416,
             request_info=request_info,
             resp_header={'Content-Range': f'bytes */{file_info.size}'}
